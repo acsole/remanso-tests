@@ -1,0 +1,16 @@
+# Dependencias y salidas de Playwright
+node_modules/
+test-results/
+playwright-report/
+
+# Resultados de corridas: contienen capturas y grabaciones de paginas completas.
+# Nunca se publican.
+resultados/
+
+# Material interno (briefs de agentes, notas de sesion, conciliaciones). Nunca se publica.
+interno/
+
+# Archivos privados, por ejemplo la lista de terminos prohibidos del guardian.
+# La extension .privado es propia de este repositorio: esta regla excluye esos
+# archivos y ningun otro.
+*.privado

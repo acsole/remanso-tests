@@ -1,0 +1,9 @@
+#!/bin/sh
+# Gancho de git: corre el guardian de privacidad antes de cada commit.
+# Si encuentra un termino prohibido o un archivo .privado preparado, el commit no se hace.
+# Instalacion (una vez por copia del repositorio, porque los ganchos no se suben):
+#   copiar este archivo a .git/hooks/pre-commit
+node tools/verificar-privacidad.mjs --staged || {
+  echo "Commit cancelado por el guardian de privacidad. Corregir y volver a intentar."
+  exit 1
+}

@@ -1,0 +1,3 @@
+# El gancho es un script de shell: con fin de linea de Windows (CRLF) falla en Mac y Linux.
+tools/pre-commit text eol=lf
+*.sh text eol=lf

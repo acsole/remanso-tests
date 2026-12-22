@@ -1,0 +1,15 @@
+{
+  "name": "remanso-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Suite de pruebas automatizadas de Remanso, escritas con Playwright. Prueba la app desde afuera, por una direccion web.",
+  "scripts": {
+    "test": "playwright test",
+    "test:repetir": "playwright test --repeat-each=3",
+    "informe": "playwright show-report"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
