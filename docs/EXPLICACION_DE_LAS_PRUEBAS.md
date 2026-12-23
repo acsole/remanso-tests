@@ -41,7 +41,7 @@ Estas decisiones valen para todas las pruebas. Cada una tiene su porqué y la al
   - Entrega los archivos con `Cache-Control: no-store` (línea 45 aprox.), para que el navegador no use una copia vieja guardada.
   - Si un archivo no existe, devuelve la página 404 de la app con el código 404, como haría el sitio real (líneas 47 a 51 aprox.).
   - Comprueba que la ruta pedida no salga de la carpeta de la app (líneas 39 a 41 aprox.), para no entregar por error archivos de otra parte de la computadora.
-- **Alternativa descartada:** instalar un paquete de servidor de terceros. Agrega una dependencia más que instalar y mantener, para algo que se resuelve en unas 60 líneas.
+- **Alternativa descartada:** instalar un paquete de servidor de terceros. Agrega una dependencia más que instalar y mantener, para algo que se resuelve en 54 líneas.
 
 ### 3. Dirección configurable: `BASE_URL`, `PORT` y `APP_DIR`
 
@@ -134,7 +134,7 @@ Archivo: `tests/burnout.spec.ts`, líneas 43 a 76 aprox.
 - **Qué significa si falla:** algún umbral está corrido, o el puntaje no coincide con la suma. Para distinguir: si el mensaje dice que se esperaba un nivel y la captura muestra otro, falla la app. Si el mensaje dice que no se encontró un botón o una barra de progreso, o habla de "strict mode violation" (encontró dos elementos donde esperaba uno), lo más probable es que falle la prueba: mirar la traza.
 - **Historia:**
   - **C-01:** en la primera corrida, 3 casos fallaron porque el nivel aparecía dos veces (el visible y el oculto). Falla de la prueba, no de la app; se agregó `filter({ visible: true })`. El resultado esperado no cambió.
-  - **C-02:** con el reloj simulado, al terminar el test por primera vez aparecía un error real de la app (lee el puntaje anterior aunque no existe) que cortaba la prueba antes de llegar a lo que se quería comprobar. La prueba pasó a usar el reloj real. El error de la app quedó informado aparte como hallazgo.
+  - **C-02:** con el reloj simulado, al terminar el test por primera vez aparecía un error real de la app (lee el puntaje anterior aunque no existe) que cortaba la prueba antes de llegar a lo que se quería comprobar. La prueba pasó a usar el reloj real. El error de la app quedó informado aparte como hallazgo, y después se arregló: la app lee el puntaje anterior solo si existe. Desde entonces lo vigila la prueba 15 (consola sin errores).
   - **Falso negativo descartado:** en una copia temporal se cambió el umbral de 20 a 19, y el caso 20 falló, como debía.
 
 ## Prueba 2 - Burnout: doble toque (2a y 2b)
@@ -151,10 +151,49 @@ Archivo: `tests/burnout.spec.ts`, líneas 78 a 110 aprox.
 - **Decisiones de ingeniería:**
   - **`dblclick()`** (líneas 83 y 98 aprox.): dos clics seguidos, como un doble toque.
   - **2a usa el reloj simulado** (línea 81 aprox.): después del doble toque la prueba avanza el reloj 1 segundo (línea 84 aprox.). Así las dos pausas de 320 ms que dispara el doble toque se cumplen completas, y se sabe con exactitud dónde quedó. 2a no llega al resultado final, así que no la afecta el error de C-02.
-  - **2b usa el reloj real** (C-02) y un bucle de hasta 12 dobles toques (líneas 94 a 106 aprox.). Antes de cada doble toque anota en qué pregunta está, y después espera, con `toPass()` (una comprobación que se reintenta hasta cumplirse), a que la pregunta cambie o aparezca el resultado. No usa esperas fijas.
+  - **2b usa el reloj real** (C-02) y un bucle de hasta 12 dobles toques (líneas 94 a 110 aprox.). Antes de cada doble toque anota en qué pregunta está, y después espera, con `toPass()` (un bloque de comprobaciones que se reintenta entero hasta cumplirse), a que la pregunta cambie o aparezca el resultado. No usa esperas fijas.
+  - **Lectura de la barra con tiempo máximo de 1 segundo** (línea 107 aprox., cambio C-08): dentro de `toPass`, la lectura del texto de la barra de progreso espera como mucho 1 segundo. En la última pregunta, la barra se oculta cuando aparece el resultado; sin ese límite, una lectura que empezaba justo en ese instante esperaba para siempre. Con el límite, la lectura falla rápido y `toPass` reintenta el bloque entero, que en el reintento ya ve el resultado.
+  - **Por qué ese tiempo corto no oculta un error de la app:** el segundo de límite solo afecta a una lectura intermedia, la que decide si seguir haciendo dobles toques. El veredicto lo dan las comprobaciones finales, que no cambiaron: tiene que aparecer "Puntuación: 60 de 60" y "Riesgo severo". Si la app saltea preguntas, el puntaje final no llega a 60 y la prueba falla igual. Si la app se trabara y la pregunta nunca cambiara, `toPass` seguiría reintentando hasta agotar el tiempo máximo de la prueba (60 segundos) y la prueba también fallaría. Además, contra una copia sin el arreglo del doble toque, la prueba sigue fallando.
   - **Por qué 2b es necesaria además de 2a:** 2a demuestra el salto en un punto; 2b demuestra el efecto que sufre la persona, el puntaje final.
 - **Qué significa si falla:** la app salta preguntas con el doble toque. Para distinguir: en 2a, si la barra dice "Pregunta 3 de 12", falla la app; en 2b, si el puntaje es menor que 60 (por ejemplo 30), falla la app. Si el mensaje habla de un elemento que no se encontró, revisar la traza.
-- **Historia:** contra la app original las dos fallaron como se esperaba: 2a quedó en la pregunta 3 y 2b dio 30 en lugar de 60. El arreglo agrega una marca que ignora los toques extra mientras la pantalla avanza. Con el arreglo, las dos pasan sin tocar la prueba.
+- **Historia:**
+  - Contra la app original las dos fallaron como se esperaba: 2a quedó en la pregunta 3 y 2b dio 30 en lugar de 60. El arreglo agrega una marca que ignora los toques extra mientras la pantalla avanza. Con el arreglo, las dos pasan sin tocar la prueba.
+  - **C-08 (2b):** en corridas repetidas, la 2b falló de vez en cuando por tiempo agotado, aunque la captura mostraba el resultado correcto (60 de 60 y "Riesgo severo"). Era una falla de la prueba, no de la app: la lectura de la barra de progreso podía quedar esperando para siempre si la barra se ocultaba justo en ese instante. Se le puso un tiempo máximo de 1 segundo dentro de `toPass`. Después del cambio, 15 corridas seguidas en verde; las comprobaciones finales no cambiaron.
+
+## Prueba 2c - Burnout: tocar "Siguiente" justo después de responder no saltea preguntas
+
+Archivo: `tests/burnout-navegacion.spec.ts`, líneas 30 a 42 aprox. (preparación compartida en las líneas 17 a 28 aprox.).
+
+- **Objetivo:** verificar que un toque en "Siguiente" dentro de los 320 ms del avance automático lleve a la pregunta siguiente y no dos más adelante.
+- **Propósito:** al elegir una respuesta, la app espera 320 ms y pasa sola a la pregunta siguiente. Una persona rápida que responde y toca "Siguiente" en ese lapso recibiría dos avances: se saltearía una pregunta sin verla, esa pregunta quedaría sin responder y el puntaje saldría más bajo de lo real.
+- **Misión:** proteger a quien responde rápido de saltearse preguntas sin darse cuenta y de recibir un nivel de riesgo menor al real.
+- **Cómo lo hace:** instala el reloj simulado, abre el test, toca "Comenzar" y deja el reloj pausado; en la pregunta 1 toca "A veces" y enseguida "Siguiente pregunta"; avanza el reloj 1 segundo y mira en qué pregunta quedó.
+- **Resultado esperado:** se ve "Pregunta 2 de 12".
+- **Decisiones de ingeniería:**
+  - **Reloj simulado y pausado** (líneas 21 y 26 aprox.): un toque "justo después" tiene que caer dentro de los 320 ms. Con el reloj real eso dependería de la velocidad de la computadora y la prueba podría dar distinto cada vez. Con el reloj **pausado** (`page.clock.pauseAt`), el tiempo de la página no avanza mientras la prueba toca: para la página, la respuesta y "Siguiente" ocurren en el mismo instante. Es el peor caso, y es exacto.
+  - **`pauseAt` adelanta un minuto antes de pausar** (línea 26 aprox.): así terminan las animaciones de entrada del test y el reloj queda quieto hasta que la prueba lo mueva.
+  - **`page.clock.runFor(1000)` después de los dos toques** (línea 39 aprox.): deja pasar un segundo para que, si el avance automático seguía pendiente, se ejecute. Si se ejecuta, la pantalla salta a la pregunta 3 y la prueba lo ve.
+  - **"Siguiente" se busca por su nombre accesible** "Siguiente pregunta" (línea 35 aprox.).
+- **Qué significa si falla:** si la barra dice "Pregunta 3 de 12", el avance automático se sumó al toque de la persona (falla la app). Si el mensaje dice que no encontró el botón "Siguiente pregunta" o la barra, revisar si cambió un nombre (falla la prueba).
+- **Historia:** nació de una observación hecha al arreglar el doble toque: leyendo el código, un toque en "Siguiente" dentro de los 320 ms podía saltear una pregunta. Ninguna prueba lo cubría. Se escribió la prueba, falló contra la app sin arreglar por la razón que busca, y el arreglo hizo que "Anterior" y "Siguiente" cancelen el avance automático pendiente. Con el arreglo, pasa.
+
+## Prueba 2d - Burnout: tocar "Anterior" justo después de responder vuelve a la pregunta anterior
+
+Archivo: `tests/burnout-navegacion.spec.ts`, líneas 44 a 59 aprox.
+
+**Estado: aprobada por Andrés el 2026-12-22.** La propuso el agente que hizo el arreglo de la prueba 2c, porque ese arreglo pedía que "Anterior" no terminara devolviendo hacia adelante y eso necesitaba su propia prueba. Andrés aprobó su número y su resultado esperado.
+
+- **Objetivo:** verificar el otro lado del mismo arreglo: que "Anterior" dentro de los 320 ms del avance automático no termine devolviendo hacia adelante.
+- **Propósito:** la persona que quiere corregir la respuesta anterior quedaría otra vez en la pregunta de la que quiso salir, sin entender por qué.
+- **Misión:** proteger a quien quiere volver a corregir una respuesta de que la app la lleve de nuevo hacia adelante.
+- **Cómo lo hace:** con el reloj simulado y pausado, responde la pregunta 1 y deja que la app avance sola a la 2; en la 2 toca "Siempre" y enseguida "Pregunta anterior"; avanza el reloj 1 segundo.
+- **Resultado esperado:** se ve "Pregunta 1 de 12".
+- **Decisiones de ingeniería:**
+  - **Misma preparación que la 2c** (función `abrirYComenzarConRelojPausado`, líneas 20 a 28 aprox.), por las mismas razones.
+  - **Primero se llega a la pregunta 2 de forma normal** (líneas 48 a 50 aprox.): para tocar "Anterior" hace falta una pregunta anterior. Se comprueba que la app llegó a la 2 antes de seguir, para que el resultado final sea un cambio y no un punto de partida.
+  - **"Anterior" se busca por su nombre accesible** "Pregunta anterior" (línea 54 aprox.).
+- **Qué significa si falla:** si la barra dice "Pregunta 2 de 12", el avance automático pendiente devolvió a la persona hacia adelante (falla la app). Si no encontró un botón o la barra, revisar los nombres (falla la prueba).
+- **Historia:** se agregó junto con la 2c y el arreglo que cancela el avance automático. Falló contra la app sin arreglar y pasa con el arreglo. Queda pendiente que Andrés apruebe su número y su resultado esperado.
 
 ## Prueba 3 - Sueño: modo "Quiero despertar a las"
 
@@ -259,7 +298,7 @@ Archivo: `tests/agua-medianoche.spec.ts`, líneas 16 a 43 aprox.
 
 ## Prueba 7c - Agua: al volver a la pestaña después de medianoche, la pantalla muestra el día nuevo
 
-Archivo: `tests/agua-medianoche.spec.ts`, líneas 45 a 68 aprox.
+Archivo: `tests/agua-medianoche.spec.ts`, líneas 47 a 72 aprox.
 
 - **Objetivo:** verificar que, si la persona deja la pestaña en segundo plano, pasa la medianoche y vuelve, la pantalla muestre el día nuevo sin que tenga que tocar nada.
 - **Propósito:** si no, la persona ve el total de ayer como si fuera de hoy y puede creer que ya tomó agua.
@@ -271,8 +310,27 @@ Archivo: `tests/agua-medianoche.spec.ts`, líneas 45 a 68 aprox.
   - **Simular la vuelta a la pestaña** (líneas 61 a 64 aprox.): cuando una persona vuelve a una pestaña, el navegador deja `document.visibilityState` en "visible" y avisa con el evento `visibilitychange`. Como `visibilityState` es de solo lectura, la prueba lo redefine con `Object.defineProperty` y dispara el evento a mano, igual que lo haría el navegador.
   - **Misma lectura por nombre accesible** que la 7b ("Consumiste 250 de" y "Consumiste 0 de", líneas 53 y 71 aprox.).
 - **Qué significa si falla:** si la pantalla sigue en 250, la app no revisa la fecha al volver a la pestaña (falla la app). Si el indicador cambió de texto o de rol, falla la prueba: mirar la captura antes de concluir.
-- **Límite:** es una simulación del evento. No se probó con un cambio de pestaña real ni con un teléfono que suspende la página. Además, si la pestaña queda a la vista toda la noche y nadie la toca, la pantalla sigue mostrando ayer hasta la primera acción o hasta volver a la pestaña (el registro guardado no miente, porque toda acción revisa el día antes de guardar).
+- **Límite:** es una simulación del evento. No se probó con un cambio de pestaña real ni con un teléfono que suspende la página. El caso de la pestaña que queda a la vista toda la noche sin que nadie la toque lo cubre la prueba 7d.
 - **Historia:** cubre la limitación que había quedado anotada al aislar la prueba 7 (la pantalla desactualizada hasta la primera acción). Contra una copia con solo el arreglo de fecha falló por la razón que busca (seguía mostrando 250).
+
+## Prueba 7d - Agua: con la pestaña a la vista y sin tocar nada, al pasar la medianoche la pantalla muestra el día nuevo
+
+Archivo: `tests/agua-medianoche.spec.ts`, líneas 74 a 98 aprox.
+
+- **Objetivo:** verificar que el registro de agua cambie de día por sí solo cuando la página queda abierta y a la vista pasada la medianoche, sin que la persona toque nada ni cambie de pestaña.
+- **Propósito:** las pruebas 7, 7b y 7c cubren el cambio de día cuando la persona suma agua, cambia la meta o vuelve a la pestaña. Faltaba el caso más común: dejar la página abierta. Sin esta revisión, a la mañana la pantalla mostraría el total de ayer como si fuera de hoy.
+- **Misión:** proteger a quien deja el registro de agua abierto de noche de leer a la mañana un total que no es el de hoy.
+- **Cómo lo hace:** con el reloj simulado en el 2026-12-21 a las 23:58, suma 250 ml y comprueba que el indicador dice "Consumiste 250 de"; avanza el reloj 3 minutos sin ninguna acción; mira el indicador; lee del almacenamiento el registro del 21.
+- **Resultado esperado:** el indicador dice "Consumiste 0 de ..."; el registro guardado del 2026-12-21 sigue con 250 ml.
+- **Decisiones de ingeniería:**
+  - **Qué hace la app:** revisa la fecha una vez por minuto con un temporizador (`setInterval`, en `assets/water-tracker/water-tracker.js` de la app, línea 91 aprox.). Un **temporizador** es una tarea que la página programa para que se repita cada cierto tiempo.
+  - **Por qué 3 minutos** (línea 86 aprox. de la prueba, `page.clock.runFor(3 * 60 * 1000)`): desde las 23:58, tres minutos llegan a las 00:01. Así al menos una revisión por minuto cae después de la medianoche, sin depender de en qué segundo exacto la app la programó. `runFor` adelanta el reloj simulado y ejecuta en ese lapso todos los temporizadores que la página tenga programados.
+  - **Ninguna acción entre medio:** a diferencia de 7b y 7c, la prueba no cambia la meta, no suma agua y no simula un cambio de pestaña. Si la pantalla cambia, solo pudo cambiarla la revisión por minuto.
+  - **Primero se comprueba el 250** (línea 80 aprox.): el 0 del final tiene que ser un cambio.
+  - **Total por nombre accesible** "Consumiste X de" (líneas 80 y 91 aprox.), igual que 7b y 7c.
+  - **Se comprueba también lo guardado** (líneas 95 a 97 aprox.): la revisión solo tiene que cambiar lo que se ve. Si borrara o pisara el registro del 21, la pantalla estaría bien pero se perdería un dato.
+- **Qué significa si falla:** si el indicador sigue en 250, la app no revisa la fecha sola (falla la app). Si el indicador muestra 0 pero el registro del 21 no tiene 250, la revisión borró o pisó lo guardado (falla la app, y es más grave). Si no encontró el indicador, mirar la captura antes de concluir.
+- **Historia:** al aislar la prueba 7 quedó anotada una limitación: con la pestaña a la vista y sin tocarla, la pantalla seguía mostrando ayer hasta la primera acción. Andrés aprobó cubrirla con una revisión de la fecha una vez por minuto, y esta prueba la fija. Falló contra la app sin esa revisión, por la razón que busca, y pasa con ella.
 
 ## Prueba 8 - Hábitos: marcar hoy y conservar
 
@@ -293,18 +351,47 @@ Archivo: `tests/habitos.spec.ts`, líneas 5 a 23 aprox.
 
 ## Prueba 9 - Hábitos: dato guardado dañado
 
-Archivo: `tests/habitos.spec.ts`, líneas 25 a 36 aprox.
+Archivo: `tests/habitos.spec.ts`, líneas 25 a 43 aprox.
 
-- **Objetivo:** verificar que la página no quede inutilizable si el dato guardado de hábitos está dañado.
-- **Propósito:** un dato dañado (por ejemplo, por una versión vieja de la app o un corte a mitad de guardado) no debería dejar a la persona sin herramienta.
+- **Objetivo:** verificar que un dato de hábitos dañado en el almacenamiento no deje la herramienta inutilizable ni a medio funcionar: la página carga, permite agregar un hábito y permite marcarlo hoy.
+- **Propósito:** un dato dañado (por ejemplo, por una versión vieja de la app, una extensión o un corte a mitad de guardado) no debería dejar a la persona sin herramienta, ni mostrarle un hábito que no se puede marcar.
 - **Misión:** proteger a la persona de quedarse sin poder usar la herramienta por un dato que ella no puede ver ni arreglar.
-- **Cómo lo hace:** antes de que cargue la página, deja el texto `{roto` en la clave `vitalis_habits`; abre la página; intenta agregar "Meditar 10 minutos".
-- **Resultado esperado:** la página carga y permite agregar un hábito.
+- **Cómo lo hace:** antes de que cargue la página, deja el texto `{roto` en la clave `vitalis_habits`; abre la página; agrega "Meditar 10 minutos"; toca la casilla de hoy de ese hábito.
+- **Resultado esperado:** el hábito aparece en "Mis hábitos"; la casilla de hoy queda marcada; la racha muestra 1.
 - **Decisiones de ingeniería:**
   - **`page.addInitScript(...)`** (línea 28 aprox.): corre antes que el código de la página. Así la app encuentra el dato dañado desde el primer momento, como le pasaría a la persona.
   - **`{roto`** es un texto que no es JSON válido (JSON es el formato en que la app guarda sus datos), así que leerlo da error.
-- **Qué significa si falla:** la app no tolera el dato dañado y la persona queda sin poder usarla.
-- **Historia:** el plan sospechaba que fallaría, pero pasó contra la app original: la sospecha no se confirmó. Para descartar un falso negativo, en una copia se desactivó "agregar" y falló. Queda una pregunta abierta en el informe: leyendo el código, el hábito agregado tal vez no se pueda marcar en ese escenario; no está verificado con una prueba.
+  - **Marcar hoy, además de agregar** (líneas 37 a 42 aprox., cambio C-09): si la app no arranca bien con el dato dañado, no arma la fila de días de la semana y la casilla de hoy no existe. Agregar un hábito puede funcionar igual, así que solo mirar que el hábito aparezca no alcanza para saber si la herramienta sirve.
+  - **Casilla y racha por su nombre accesible:** la casilla cuyo nombre empieza con "Hoy: pendiente", después la que empieza con "Hoy: completado", marcada, y la racha "Racha actual: 1 días consecutivos". Son las mismas comprobaciones de la prueba 8, aplicadas a una herramienta que arrancó con un dato dañado.
+- **Qué significa si falla:** si falla al agregar, la app no tolera el dato dañado y la persona queda sin poder usarla. Si falla al buscar la casilla de hoy, la app arrancó a medias: muestra el hábito pero no deja marcarlo. Si la casilla existe pero cambió de nombre, falla la prueba: mirar la captura.
+- **Historia:**
+  - **Primera versión:** el plan sospechaba que fallaría, pero pasó contra la app original, porque solo verificaba que la página cargara y dejara agregar un hábito. Para descartar un falso negativo, en una copia se desactivó "agregar" y falló. Quedó una pregunta abierta: leyendo el código, el hábito agregado tal vez no se pudiera marcar.
+  - **C-09, la sospecha era cierta:** con la aprobación de Andrés, se sumó que el hábito agregado se pueda marcar hoy. Contra la app sin arreglar, la prueba ampliada falló porque no existía la casilla de hoy: se confirmó que `JSON.parse` (la función que convierte el texto guardado en datos) cortaba el inicio de la app y la semana quedaba vacía. El arreglo pone esa lectura dentro de un `try`/`catch` (una construcción que atrapa el error para que no corte el resto del código) y arranca con la lista vacía si el dato está dañado, como ya hacían las demás herramientas. Con el arreglo, la misma prueba pasa.
+  - **Lección:** la sospecha que parecía infundada resultó cierta. Una prueba verde puede estar mirando demasiado poco: pasar no siempre significa que la herramienta funciona, a veces significa que la prueba no miró lo suficiente.
+
+## Prueba 9b - Hábitos: dato guardado que se puede leer pero no es una lista (4 casos)
+
+Archivo: `tests/habitos.spec.ts`, líneas 45 a 78 aprox.
+
+- **Objetivo:** verificar que el registro de hábitos arranque con una lista vacía cuando lo guardado en `vitalis_habits` se puede leer pero no es una lista. Cuatro casos: `{}` (un objeto vacío), `null` (la nada), `"texto"` (un texto) y `42` (un número).
+- **Propósito:** la prueba 9 cubre un dato que no se puede leer. Este es el caso vecino: un dato que se lee bien pero tiene otra forma, por ejemplo por una versión vieja de la app, una extensión del navegador o una edición a mano. Sin el arreglo, la persona no puede usar la herramienta y no recibe ningún aviso.
+- **Misión:** proteger a la persona de quedarse sin herramienta por un dato guardado con una forma que la app no espera.
+- **Cómo lo hace:** para cada uno de los cuatro valores, antes de que cargue la página, lo deja en la clave `vitalis_habits`; abre el registro de hábitos; escribe "Meditar 10 minutos" y toca "Añadir hábito"; toca la casilla de hoy.
+- **Resultado esperado:** en los cuatro casos, el hábito aparece en "Mis hábitos", la casilla de hoy queda marcada y la racha muestra 1.
+- **Decisiones de ingeniería:**
+  - **Por qué estos cuatro valores** (línea 49 aprox.): todos son JSON válido, así que `JSON.parse` los lee sin error y el `try`/`catch` de la prueba 9 no salta. Cada uno representa una forma distinta de "no es una lista": un objeto, la nada, un texto y un número.
+  - **Un bucle que crea una prueba por valor** (líneas 51 y 52 aprox.): el mismo recorrido corre cuatro veces, y cada vuelta es una prueba separada con el valor en su nombre. Si falla, el informe dice con qué valor.
+  - **El valor se pasa como segundo argumento de `addInitScript`** (línea 56 aprox.): la función que deja el dato corre dentro del navegador, no en la prueba, así que no ve las variables de la prueba. Playwright le entrega el valor por ese segundo argumento.
+  - **Mismo recorrido y mismas comprobaciones que la prueba 9** (líneas 63 a 76 aprox.): agregar, ver el hábito en la lista, marcar hoy, racha 1. Así las dos pruebas son comparables: cambia solo el dato de partida.
+  - **Los mensajes de falla quedaron comentados en el código** (líneas 59 a 62 y 66 a 70 aprox.), con su causa, para que quien lea la prueba sepa qué esperar si vuelve a fallar.
+- **Qué significa si falla:** la app toma el dato como si fuera la lista. Según el valor, falla en lugares distintos:
+  - Con `"texto"`, falla al escribir el nombre del hábito: el mensaje dice que el campo no está habilitado ("element is not enabled").
+  - Con `{}`, `null` y `42`, falla al buscar el hábito en la lista: el mensaje dice que no encontró el elemento.
+  - Si falla al buscar la casilla de hoy, la app arrancó a medias, como en la prueba 9.
+- **Historia:** se sumó como el caso vecino de la prueba 9, con resultado esperado aprobado por Andrés. Los cuatro casos fallaron contra la app sin arreglar, por la razón que buscan:
+  - Con `{}`, `null` y `42`, `JSON.parse` devolvía un objeto, la nada o un número en lugar de una lista; al agregar, la app intentaba sumar el hábito a algo que no era una lista y no aparecía nada.
+  - Con `"texto"`, la app tomaba las 5 letras como si fueran 5 hábitos. Como 5 es el máximo de hábitos, desactivaba el campo para escribir uno nuevo.
+  - El arreglo agrega una línea al arranque de la app: si lo leído no es una lista (`Array.isArray`, una función que responde si algo es una lista), arranca con la lista vacía. Con el arreglo, los cuatro casos pasan.
 
 ## Prueba 10 - Sin conexión después de la primera visita
 
@@ -408,6 +495,69 @@ Archivo: `tests/verificacion-almacenamiento-lleno.spec.ts`, líneas 13 a 57 apro
 
 ---
 
+## Pruebas 14b y 14c - Diario: si no se puede borrar, la app avisa y los registros siguen a la vista
+
+Archivo: `tests/diario-borrar.spec.ts`. 14b en las líneas 36 a 63 aprox.; 14c en las líneas 65 a 93 aprox.
+
+- **Objetivo:** verificar que, al borrar con el almacenamiento bloqueado, la app no quite los registros de la pantalla y avise. 14b lo hace con un registro (botón "Eliminar" de una tarjeta); 14c con "Borrar todo".
+- **Propósito:** antes, el registro desaparecía de la vista y volvía al recargar, sin aviso. La persona creía haber borrado un dato de salud que seguía guardado en su dispositivo: la pantalla mentía. En 14c, el mismo engaño alcanza a todo el historial.
+- **Misión:** proteger a la persona de creer que borró datos de salud que en realidad siguen guardados.
+- **Cómo lo hace:**
+  - **14b:** abre el diario; guarda un registro con "Queso", como una persona; va a "Historial"; con la página ya cargada, hace que guardar y quitar del almacenamiento fallen; toca "Eliminar" en ese registro; mira el aviso y el historial; recarga y vuelve a mirar.
+  - **14c:** guarda dos registros ("Queso" y "Pan"); va a "Historial"; bloquea el almacenamiento; toca "Borrar todo" y acepta la confirmación; mira; recarga y vuelve a mirar.
+- **Resultado esperado:**
+  - **14b:** el registro sigue visible; aparece como alerta el texto exacto "No se pudo borrar: el almacenamiento de tu navegador está bloqueado. El registro sigue guardado."; tras recargar, el registro sigue.
+  - **14c:** los dos registros siguen visibles; aparece como alerta el texto exacto "No se pudo borrar: el almacenamiento de tu navegador está bloqueado. Tus registros siguen guardados."; tras recargar siguen los dos.
+- **Decisiones de ingeniería:**
+  - **Primero se guarda de verdad** (función `guardarRegistro`, líneas 17 a 22 aprox.): los registros se crean con el formulario y el almacenamiento funcionando, y se espera el mensaje de éxito. Así lo que después no se puede borrar es un dato real, no uno armado a mano.
+  - **El bloqueo se aplica con la página ya cargada** (función `bloquearAlmacenamiento`, líneas 25 a 34 aprox.), con `page.evaluate`. A diferencia de la prueba 14, que bloquea desde antes de cargar con `addInitScript`, acá hace falta guardar primero. El reemplazo vive en la memoria de la página y desaparece al recargar: por eso la recarga final muestra lo que de verdad quedó guardado.
+  - **Se reemplazan dos funciones, `setItem` (guardar) y `removeItem` (quitar):** borrar un registro vuelve a guardar la lista sin ese registro (usa guardar), y "Borrar todo" quita la clave entera (usa quitar). Bloquear las dos cubre los dos caminos.
+  - **El error simulado es `SecurityError`** (líneas 28 y 31 aprox.): es el tipo de error que da un navegador cuando el almacenamiento está bloqueado, por ejemplo por permisos. En la prueba 14 era `QuotaExceededError` porque simulaba almacenamiento lleno.
+  - **El botón de cada tarjeta se busca por su nombre accesible**, que empieza con "Eliminar entrada del" (línea 49 aprox.), y se busca dentro de la tarjeta de "Queso", para tocar el botón correcto.
+  - **`page.once('dialog', ...)` también en 14b** (línea 48 aprox.): hoy borrar un registro no pide confirmación; si algún día la pidiera, la prueba la acepta y sigue probando lo mismo.
+  - **El aviso se busca por el rol "alert"**, como en la prueba 14: así se comprueba también que los lectores de pantalla lo anuncien.
+  - **14c cuenta los registros** (`toHaveCount(2)`, líneas 71 y 92 aprox.): antes de bloquear, para saber de qué se parte; después de recargar, para confirmar que no se perdió ninguno.
+- **Qué significa si falla:** si el registro desaparece de la pantalla o no aparece el aviso, la app vuelve a esconder datos sin borrarlos, o no avisa (falla la app). Si el texto del aviso difiere apenas, compararlo contra el texto aprobado antes de concluir. Si falla en `guardarRegistro`, el problema está en la preparación (guardar), no en borrar: mirar la traza.
+- **Historia:** al arreglar el guardado honesto de la prueba 14 se vio que borrar un registro y "Borrar todo" tenían el mismo patrón: quitaban de la pantalla primero e intentaban la operación en el almacenamiento después, sin avisar si fallaba. Andrés aprobó el arreglo y los textos de los avisos. Las dos pruebas fallaron contra la app sin arreglar, por la razón que buscan, y pasan con el arreglo: la app intenta primero la operación en el almacenamiento y solo si funciona actualiza la pantalla.
+
+## Prueba 14d - Diario: después de un borrado fallido, un borrado que funciona oculta el aviso
+
+Archivo: `tests/diario-borrar.spec.ts`, líneas 95 a 140 aprox.
+
+- **Objetivo:** verificar que el aviso "No se pudo borrar" no quede en pantalla cuando un borrado posterior sí funciona.
+- **Propósito:** un aviso viejo a la vista diría algo que ya no es verdad: que el registro sigue guardado, cuando en realidad ya se borró. La persona podría creer que su dato de salud sigue en el dispositivo, o intentar borrarlo otra vez sin motivo.
+- **Misión:** proteger a la persona de leer un aviso que ya no describe lo que pasó con sus datos.
+- **Cómo lo hace:** guarda un registro con "Queso" y va a "Historial"; guarda las funciones originales del almacenamiento; bloquea el almacenamiento y toca "Eliminar" en ese registro (aparece el aviso y el registro sigue, como en la 14b); devuelve las funciones originales; toca "Eliminar" otra vez en el mismo registro; mira el historial y el aviso; recarga y vuelve a mirar.
+- **Resultado esperado:** el registro desaparece del historial; el aviso ya no está visible; al recargar, el registro no vuelve.
+- **Decisiones de ingeniería:**
+  - **Guardar las funciones originales antes de reemplazarlas** (líneas 105 a 108 aprox.): se copian `setItem` y `removeItem` en la propia página (en `window`, el objeto que reúne todo lo de la pestaña). Así, después, se pueden devolver (líneas 120 a 123 aprox.) sin recargar.
+  - **Por qué no recargar para desbloquear:** recargar devolvería el almacenamiento, pero también borraría el aviso de la pantalla. La prueba no podría saber si el aviso lo ocultó la app o la recarga. Devolviendo las funciones con la página abierta, el aviso solo puede desaparecer si la app lo oculta.
+  - **El primer intento repite la 14b** (líneas 111 a 117 aprox.): se comprueba que el aviso apareció y que el registro siguió. Sin eso, la desaparición posterior del aviso no probaría nada, porque podría no haber aparecido nunca.
+  - **`toBeHidden()` para el aviso** (línea 134 aprox.): acá sí sirve esperar a que algo se oculte, porque el aviso de error no se esconde solo (a diferencia del mensaje de éxito de la prueba 14, que se esconde a los 4 segundos). Si el aviso desaparece, es porque la app lo ocultó.
+  - **`toHaveCount(0)` para el registro** (líneas 130 y 139 aprox.): comprueba que no haya ninguna tarjeta con "Queso", antes y después de recargar. La recarga final confirma que el borrado quedó guardado de verdad.
+- **Qué significa si falla:** si el aviso sigue visible, la app no lo limpia cuando el borrado funciona (falla la app). Si el registro sigue o vuelve al recargar, el segundo borrado no funcionó. Si falla antes, en el primer intento, el problema es el mismo de la 14b: mirar esa prueba primero.
+- **Historia:** se agregó con el arreglo de los borrados honestos (14b y 14c), con resultado esperado aprobado por Andrés. Para descartar un falso negativo, en una copia de la app se quitó la línea que limpia el aviso, y la prueba falló, como debía.
+
+## Prueba 15 - Ninguna herramienta muestra errores en la consola
+
+Archivo: `tests/consola.spec.ts`.
+
+- **Objetivo:** verificar que, al usar cada herramienta como una persona, no aparezcan errores en la consola del navegador ni errores de programa sin atrapar.
+- **Propósito:** la persona no ve la consola, pero un error ahí suele significar que una parte de la pantalla no se dibujó o que una función se cortó a la mitad, aunque no se note enseguida.
+- **Misión:** proteger a la persona de fallas silenciosas que dejan una herramienta a medio funcionar.
+- **Cómo lo hace:** es una prueba por página, 12 en total: inicio; burnout completo hasta el resultado, la primera vez; sueño con un cálculo; respiración (iniciar y pausar); diario con un registro; afirmaciones en español, inglés y portugués; hábitos (crear y marcar uno); agua en español, inglés y portugués (sumar 250 ml). En cada una, empieza a anotar errores antes de abrir la página, usa la herramienta, espera medio segundo y comprueba que la lista de errores esté vacía.
+- **Resultado esperado:** lista de errores vacía en cada página.
+- **Decisiones de ingeniería:**
+  - **Dos fuentes de errores** (función `anotarErrores`, líneas 17 a 26 aprox.): `page.on('console')` recoge los mensajes que la página escribe en la consola, y la prueba se queda con los de tipo "error"; `page.on('pageerror')` recoge los **errores de programa sin atrapar**, es decir, los que ningún código de la página manejó y que cortan lo que se estaba haciendo.
+  - **Se empieza a anotar antes de abrir la página**, para no perder los errores de la carga.
+  - **Una prueba por página** (y bucles para las versiones en tres idiomas, líneas 89 a 96 y 108 a 115 aprox.): así, si falla, el informe dice exactamente qué página y con qué mensaje.
+  - **Se usa la herramienta, no solo se abre:** muchos errores aparecen al tocar algo. El caso del burnout llega hasta el resultado (12 respuestas "A veces", 24 de 60) **la primera vez**, sin resultado anterior guardado, que es justo donde aparecía el error de C-02.
+  - **Pausa de medio segundo antes de comprobar** (función `sinErrores`, línea 31 aprox.): algunos errores se informan un instante después de la acción. Es una espera fija, justificada en el comentario: como se comprueba que algo **no** aparezca, no hay un evento que esperar.
+  - **Pausa de 2 segundos en respiración** (línea 73 aprox.): deja correr el ejercicio unos segundos antes de pausarlo. Es parte de usar la herramienta, no una espera para estabilizar.
+  - **El mensaje del fallo incluye la página y la lista completa** (línea 32 aprox.): `expect(errores, 'Errores en ...')`.
+- **Qué significa si falla:** el mensaje muestra la página y cada error. Para distinguir: si es un "error de programa", algo del código de la app se cortó (falla la app). Si es un mensaje de consola sobre un recurso que no se pudo descargar, puede venir de un servicio externo o de la conexión: comprobar que haya internet y repetir antes de concluir que falla la app.
+- **Historia:** se sumó después del hallazgo de C-02: al terminar el burnout por primera vez, la app intentaba leer el puntaje anterior aunque no existía, y el error solo se veía en la consola. Falló contra la app sin arreglar, en la página del burnout, por ese error; con el arreglo (leer el puntaje anterior solo si existe), pasa.
+
 ## Glosario
 
 - **Alpine.js:** librería de JavaScript que usa Remanso para que las páginas reaccionen a los toques (mostrar la pregunta siguiente, sumar agua). Se descarga de un servicio externo.
@@ -422,12 +572,14 @@ Archivo: `tests/verificacion-almacenamiento-lleno.spec.ts`, líneas 13 a 57 apro
 - **Cookie:** pequeño dato que un sitio guarda en el navegador y que viaja con cada pedido a ese sitio.
 - **Chromium:** el motor de navegador de Chrome y Edge.
 - **Defecto:** la app hace algo distinto a lo esperado.
+- **Error de programa sin atrapar:** error del código de la página que ningún otro código manejó; corta lo que se estaba haciendo. Playwright lo avisa con `pageerror`.
 - **Espera automática:** las comprobaciones de Playwright reintentan durante unos segundos (5 por defecto) hasta que se cumplen. Evita esperas fijas.
 - **Evento:** aviso que da el navegador cuando algo pasa (un clic, un campo que cambió, la pestaña que vuelve a verse).
 - **Falso negativo:** una prueba que pasa aunque el error exista. Se descarta rompiendo a propósito el comportamiento en una copia y comprobando que la prueba falla.
 - **Falso positivo:** una prueba que falla aunque la app esté bien. Se corrige la prueba y se registra el motivo.
 - **Horario universal (UTC, Greenwich):** la hora de referencia mundial. Uruguay está 3 horas detrás.
 - **Inestable:** prueba que a veces pasa y a veces falla sin que nada cambie.
+- **`Array.isArray`:** función de JavaScript que responde si algo es una lista (en programación, "array").
 - **JSON:** formato de texto en que la app guarda sus datos (listas y fichas con nombre y valor).
 - **Lector de pantalla:** programa que lee la pantalla en voz alta, usado por personas ciegas o con baja visión.
 - **Localizador:** la forma en que una prueba encuentra un elemento de la página (`getByRole`, `getByText`, `getByLabel`).
@@ -437,11 +589,15 @@ Archivo: `tests/verificacion-almacenamiento-lleno.spec.ts`, líneas 13 a 57 apro
 - **Puerto:** número que, junto con la dirección, indica a qué programa de la computadora se le habla (por ejemplo, 4173 en `http://localhost:4173`).
 - **Regresión:** algo que funcionaba en una versión vieja y dejó de funcionar en una nueva.
 - **Reloj simulado:** función de Playwright que le hace creer a la página que es una fecha y hora concretas, y permite adelantar el tiempo.
+- **Reloj pausado:** reloj simulado detenido con `page.clock.pauseAt`; el tiempo de la página no avanza hasta que la prueba lo mueve con `runFor`.
 - **Rol:** qué tipo de elemento es algo para un lector de pantalla: botón, casilla (checkbox), pestaña (tab), título (heading), barra de progreso (progressbar), alerta (alert), elemento de lista (listitem).
 - **Servidor local:** programa en la propia computadora que entrega las páginas de la app, como lo haría el sitio publicado.
 - **Service worker:** pequeño programa que la app instala en el navegador para guardar copias de sus páginas y funcionar sin conexión.
 - **Solicitud de red:** cada pedido que la página hace a internet (una página, una imagen, un envío de datos).
 - **Traza:** grabación paso a paso de una prueba: qué se tocó, qué se vio y qué se pidió a la red. Se abre con `npx.cmd playwright show-trace <archivo>`.
+- **Temporizador:** tarea que la página programa para que ocurra después de un tiempo (`setTimeout`) o que se repita cada cierto tiempo (`setInterval`).
+- **`toPass`:** bloque de comprobaciones que Playwright reintenta entero hasta que se cumple o se acaba el tiempo.
+- **`try`/`catch`:** construcción del código que atrapa un error para que no corte lo que sigue; en `catch` se decide qué hacer en su lugar.
 - **TypeScript:** JavaScript con tipos; ayuda a detectar errores de escritura antes de correr.
 - **Valores límite:** técnica de prueba que elige los valores justo a cada lado de un borde, donde suelen esconderse los errores.
 - **Variable de entorno:** valor que se le pasa a un programa desde la terminal, sin tocar su código (por ejemplo `BASE_URL` o `PORT`).

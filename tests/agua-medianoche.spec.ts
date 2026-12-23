@@ -70,3 +70,29 @@ test('Prueba 7c - Agua: al volver a la pestaña después de medianoche, la panta
   // que es lo que anuncia un lector de pantalla, y no por su clase de diseño.
   await expect(page.getByRole('img', { name: /^Consumiste 0 de / })).toBeVisible();
 });
+
+test('Prueba 7d - Agua: con la pestaña a la vista y sin tocar nada, al pasar la medianoche la pantalla muestra el día nuevo', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-21T23:58:00-03:00') });
+  await page.goto('/water-tracker.html');
+
+  // 23:58 del 21: la persona toma 250 ml.
+  await page.getByRole('button', { name: '+250 ml' }).click();
+  await expect(page.getByRole('img', { name: /^Consumiste 250 de / })).toBeVisible();
+
+  // Pasan 3 minutos con la pestaña a la vista: ya son las 00:01 del 22.
+  // A diferencia de 7b y 7c, aca la persona no hace nada: no cambia la meta,
+  // no suma agua y no se va a otra pestaña. runFor adelanta el reloj simulado
+  // y ejecuta los temporizadores que la pagina tenga programados en ese lapso.
+  await page.clock.runFor(3 * 60 * 1000);
+
+  // Sin ninguna accion, la pantalla muestra el total del dia nuevo: 0 ml.
+  // Leemos el total por el nombre accesible del indicador ("Consumiste X de Y ml"),
+  // que es lo que anuncia un lector de pantalla, y no por su clase de diseño.
+  await expect(page.getByRole('img', { name: /^Consumiste 0 de / })).toBeVisible();
+
+  // El registro guardado del 21 sigue con sus 250 ml: la revision de la fecha
+  // solo cambia lo que se ve, no borra ni pisa lo guardado.
+  const registros = await page.evaluate(() => JSON.parse(localStorage.getItem('vitalis_water_entries') || '[]'));
+  const delDia21 = registros.find((r: { date: string }) => r.date === '2026-12-21');
+  expect(delDia21?.amountMl).toBe(250);
+});

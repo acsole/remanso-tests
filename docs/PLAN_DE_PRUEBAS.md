@@ -34,6 +34,26 @@ Términos que aparecen seguido:
 - **Si pasa:** el doble toque no hace perder preguntas. **Si falla:** la app salta preguntas.
 - **Estado esperado hoy:** falla (salta preguntas, el total da 30).
 
+## Prueba 2c - Burnout: tocar "Siguiente" justo después de responder no saltea preguntas
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** que un toque en "Siguiente" dentro de los 320 ms del avance automático lleve a la pregunta siguiente y no dos más adelante.
+- **Por qué importa:** una persona rápida que responde y toca "Siguiente" se saltearía una pregunta sin verla; esa pregunta queda sin responder y el puntaje sale más bajo de lo real.
+- **Pasos:** reloj simulado; abrir el test y comenzar; pausar el reloj; en la pregunta 1 tocar "A veces" y enseguida "Siguiente"; avanzar el reloj 1 segundo.
+- **Resultado esperado:** se ve "Pregunta 2 de 12".
+- **Pasar / fallar:** pasa si la app cancela el avance automático cuando la persona navega a mano; falla (muestra la 3) si el avance automático se suma al toque.
+
+## Prueba 2d - Burnout: tocar "Anterior" justo después de responder vuelve a la pregunta anterior
+
+Agregada el 2026-12-22 por el agente que hizo el arreglo, porque el arreglo pedía que "Anterior" no devolviera hacia adelante y eso necesitaba su prueba. Andrés la aprobó el 2026-12-22, con su número y su resultado esperado.
+
+- **Qué verifica:** el otro lado del mismo arreglo: "Anterior" dentro de los 320 ms no termina devolviendo hacia adelante.
+- **Por qué importa:** la persona que quiere corregir la respuesta anterior quedaría otra vez en la pregunta de la que quiso salir, sin entender por qué.
+- **Pasos:** reloj simulado y pausado; responder la 1 y dejar que avance a la 2; en la 2 tocar "Siempre" y enseguida "Anterior"; avanzar el reloj 1 segundo.
+- **Resultado esperado:** se ve "Pregunta 1 de 12".
+- **Pasar / fallar:** pasa si "Anterior" cancela el avance pendiente; falla (muestra la 2) si no.
+
 ## Prueba 3 - Sueño: modo "Quiero despertar a las"
 
 - **Qué verifica:** que las horas para acostarse respeten la regla de la propia app: acostarse, más 15 minutos para dormirse, más 90 minutos por ciclo, da la hora de despertar.
@@ -100,6 +120,16 @@ Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecuta
 - **Si pasa:** la app revisa la fecha al volver a la pestaña. **Si falla:** la pantalla sigue mostrando el día anterior.
 - **Límite:** simula el evento; no prueba un cambio de pestaña real ni la suspensión de la página en un teléfono.
 
+## Prueba 7d - Agua: con la pestaña a la vista y sin tocar nada, al pasar la medianoche la pantalla muestra el día nuevo
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** que el registro de agua cambie de día por sí solo cuando la página queda abierta y a la vista pasada la medianoche, sin que la persona toque nada ni cambie de pestaña.
+- **Por qué importa:** 7, 7b y 7c cubren el cambio de día cuando la persona suma agua, cambia la meta o vuelve a la pestaña. Faltaba el caso más común de dejar la página abierta: sin esta revisión, a la mañana la pantalla mostraría el total de ayer como si fuera de hoy.
+- **Pasos:** reloj simulado en 2026-12-21 23:58 (Montevideo); abrir el registro de agua; sumar 250 ml y ver "Consumiste 250 de"; avanzar el reloj 3 minutos sin ninguna acción.
+- **Resultado esperado:** el indicador dice "Consumiste 0 de ..."; el registro guardado del 2026-12-21 sigue con 250 ml.
+- **Pasar significa:** la pantalla se pone al día sola en un minuto como máximo y lo guardado de ayer queda intacto. Fallar significa: la pantalla sigue mostrando el agua de ayer, o la revisión borró o pisó lo guardado.
+
 ## Prueba 8 - Hábitos: marcar hoy y conservar
 
 - **Qué verifica:** que se pueda agregar un hábito, marcarlo como hecho hoy, ver la racha y que todo siga igual al recargar.
@@ -109,14 +139,25 @@ Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecuta
 - **Si pasa:** el registro de hábitos funciona. **Si falla:** se pierde lo marcado.
 - **Estado esperado hoy:** pasa. Falso negativo en una copia.
 
-## Prueba 9 - Hábitos: dato guardado dañado
+## Prueba 9 - Hábitos: con el dato guardado dañado, la página carga, permite agregar un hábito y marcarlo hoy
 
-- **Qué verifica:** que la página no quede inutilizable si el dato guardado está dañado.
-- **Por qué importa:** un dato dañado (por ejemplo por una versión vieja o un corte) no debería dejar a la persona sin herramienta.
-- **Pasos:** dejar `vitalis_habits` con el texto `{roto` en el almacenamiento local, abrir la página, intentar agregar un hábito.
-- **Resultado esperado:** la página carga y permite agregar un hábito.
-- **Si pasa:** la herramienta tolera el dato dañado. **Si falla:** la persona queda sin poder usarla.
-- **Estado esperado hoy:** sospecha de que falla.
+Ampliada el 2026-12-22 (cambio C-09): la versión original solo pedía que la página cargara y permitiera agregar un hábito. Andrés aprobó sumar "y se puede marcar hoy" antes de ejecutarla.
+
+- **Qué verifica:** que un dato de hábitos dañado en el almacenamiento no deja la herramienta a medio funcionar.
+- **Por qué importa:** un dato dañado (por un corte, una extensión o una versión vieja) no debería dejar a la persona sin poder usar la herramienta, ni mostrarle un hábito que no se puede marcar.
+- **Pasos:** guardar `{roto` en `vitalis_habits` antes de que cargue la página; abrir el registro de hábitos; agregar "Meditar 10 minutos"; tocar la casilla de hoy.
+- **Resultado esperado:** el hábito aparece en "Mis hábitos"; la casilla de hoy queda marcada; la racha muestra 1.
+- **Si pasa:** la app arranca con lista vacía ante un dato dañado y funciona completa. **Si falla:** la app no arrancó bien (por ejemplo, sin la fila de días de la semana).
+
+## Prueba 9b - Hábitos: con un dato guardado que se puede leer pero no es una lista, la página carga, permite agregar un hábito y marcarlo hoy
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** que el registro de hábitos arranca con una lista vacía cuando lo guardado en `vitalis_habits` se puede leer pero no es una lista. Cuatro casos: `{}`, `null`, `"texto"` y `42`.
+- **Por qué importa:** la prueba 9 cubre un dato que no se puede leer; este es el caso vecino, un dato que se lee bien pero tiene otra forma (por una versión vieja de la app, una extensión del navegador o una edición a mano). Sin el arreglo la persona no puede usar la herramienta y no recibe ningún aviso.
+- **Pasos:** dejar el valor en `vitalis_habits` antes de que cargue la página; abrir el registro de hábitos; escribir "Meditar 10 minutos" y tocar "Añadir hábito"; tocar la casilla de hoy.
+- **Resultado esperado:** el hábito aparece en "Mis hábitos", la casilla de hoy queda marcada y la racha muestra 1.
+- **Si pasa:** la app descarta el dato con forma equivocada y funciona normalmente. **Si falla:** la app toma ese dato como si fuera la lista; según el valor, el hábito no aparece o el campo para escribirlo queda desactivado.
 
 ## Prueba 10 - Sin conexión después de la primera visita
 
@@ -163,6 +204,46 @@ Hasta el 2026-12-22 era una verificación sin arreglo (solo se informaba), porqu
 - **Pasos:** antes de cargar la página, reemplazar la función de guardado del navegador por una que siempre falla; abrir el diario; marcar "Queso" y escribir "Mango" en "otros alimentos"; tocar "Guardar entrada del día"; esperar 1 segundo y mirar la pantalla; ir a "Historial".
 - **Resultado esperado:** no aparece "Entrada guardada correctamente para hoy."; aparece, como alerta, el texto exacto "No se pudo guardar: el almacenamiento de tu navegador está lleno o bloqueado. Tu entrada sigue en el formulario."; "Queso" sigue marcado y "Mango" sigue escrito; el historial dice "Aún no has registrado ninguna entrada." y no hay tarjeta con "Queso".
 - **Si pasa:** la app es honesta cuando no puede guardar y la persona no pierde lo escrito. **Si falla:** la app afirma algo falso sobre los datos de la persona o le borra lo que escribió; el mensaje del fallo dice cuál de las cuatro cosas no se cumplió.
+
+## Prueba 14b - Diario: si no se puede borrar un registro, la app avisa y el registro sigue a la vista
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** que al borrar un registro con el almacenamiento bloqueado, la app no lo quita de la pantalla y avisa.
+- **Por qué importa:** antes el registro desaparecía de la vista y volvía al recargar, sin aviso. La persona creía haber borrado un dato de salud que seguía guardado en su dispositivo: la pantalla mentía.
+- **Pasos:** abrir el diario; guardar un registro con "Queso"; ir a Historial; con la página cargada, hacer que el guardado y el borrado del almacenamiento fallen; tocar "Eliminar" en ese registro; recargar.
+- **Resultado esperado:** el registro sigue visible; aparece como alerta (`role="alert"`) el texto exacto `No se pudo borrar: el almacenamiento de tu navegador está bloqueado. El registro sigue guardado.`; tras recargar, el registro sigue.
+- **Pasa:** la pantalla coincide con lo guardado y la persona sabe que el borrado no ocurrió. **Falla:** la app vuelve a esconder el registro sin borrarlo, o no avisa.
+
+## Prueba 14c - Diario: si no se puede borrar todo, la app avisa y los registros siguen a la vista
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** lo mismo que 14b, para "Borrar todo".
+- **Por qué importa:** el mismo engaño, pero con todo el historial.
+- **Pasos:** guardar dos registros ("Queso" y "Pan"); ir a Historial; bloquear el almacenamiento; tocar "Borrar todo" y aceptar la confirmación; recargar.
+- **Resultado esperado:** los dos registros siguen visibles; aparece como alerta el texto exacto `No se pudo borrar: el almacenamiento de tu navegador está bloqueado. Tus registros siguen guardados.`; tras recargar siguen los dos.
+- **Pasa / falla:** igual que 14b.
+
+## Prueba 14d - Diario: después de un borrado fallido, un borrado que funciona oculta el aviso
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** que el aviso "No se pudo borrar" no queda en pantalla cuando un borrado posterior sí funciona.
+- **Por qué importa:** un aviso viejo a la vista diría algo que ya no es verdad (que el registro sigue guardado).
+- **Pasos:** guardar un registro; bloquear el almacenamiento; borrar el registro (aparece el aviso y el registro sigue); restaurar el almacenamiento; borrar de nuevo el mismo registro; recargar.
+- **Resultado esperado:** el registro desaparece del historial; el aviso ya no está visible; al recargar, el registro no vuelve.
+- **Si pasa:** la app limpia el aviso cuando el borrado funciona. **Si falla:** el aviso queda colgado, el registro no se borró, o vuelve al recargar.
+
+## Prueba 15 - Ninguna herramienta muestra errores en la consola
+
+Agregada el 2026-12-22. Resultado esperado aprobado por Andrés antes de ejecutarla.
+
+- **Qué verifica:** que al usar cada herramienta como una persona no aparezcan errores en la consola del navegador ni errores de programa sin atrapar. Una prueba por página: inicio, burnout completo hasta el resultado (primera vez), sueño con un cálculo, respiración (iniciar y pausar), diario con un registro, afirmaciones ES/EN/PT, hábitos (crear y marcar uno), agua ES/EN/PT (sumar 250 ml).
+- **Por qué importa:** un error en consola suele significar una parte de la pantalla que no se dibujó o una función cortada a la mitad, aunque la persona no lo note enseguida.
+- **Pasos:** anotar `page.on('console')` de tipo error y `page.on('pageerror')`; abrir la página y usarla; esperar medio segundo.
+- **Resultado esperado:** lista de errores vacía.
+- **Pasar / fallar:** pasa con cero errores; si falla, el mensaje muestra la página y la lista exacta de errores.
 
 ## Lo que queda afuera de esta suite
 

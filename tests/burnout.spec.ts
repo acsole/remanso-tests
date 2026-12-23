@@ -100,7 +100,11 @@ test('Prueba 2b - Burnout: respondiendo todo con doble toque en "Siempre" el res
     await expect(async () => {
       // Si ya aparecio el resultado, listo; si no, comparamos la pregunta.
       const termino = await puntaje.isVisible();
-      const cambio = termino || (await progreso.getAttribute('aria-label')) !== antes;
+      // Tiempo corto a proposito (cambio C-08): si justo ahora la pantalla pasa al
+      // resultado, la barra de progreso se oculta y getByRole ya no la encuentra.
+      // Sin limite, la lectura esperaria para siempre; con 1 segundo falla, y
+      // toPass reintenta: en el reintento el resultado ya es visible.
+      const cambio = termino || (await progreso.getAttribute('aria-label', { timeout: 1000 })) !== antes;
       expect(cambio).toBe(true);
     }).toPass();
   }

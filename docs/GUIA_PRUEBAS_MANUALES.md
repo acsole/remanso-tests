@@ -124,6 +124,31 @@ En todas: servidor levantado, navegador limpio, y la dirección empieza con `htt
 - **Resultado esperado:** 2a queda en la pregunta 2, no en la 3. 2b da 60 y "Riesgo severo".
 - **Límites a mano:** depende de la velocidad de la mano. La app hace una pausa de 320 milisegundos antes de pasar de pregunta: los dos clics tienen que caer dentro de esa pausa. Un doble clic normal suele ser más rápido que eso, pero si los clics son lentos, el segundo cae en la pregunta siguiente y no se prueba lo que se busca. Si el resultado es dudoso, repetir varias veces.
 
+### Prueba 2c - Burnout: "Siguiente" justo después de responder
+
+- **Preparación:** abrir `http://localhost:4173/burnout-test.html` y tocar "Comenzar test".
+- **Pasos:**
+  1. En la pregunta 1, tocar el botón 2 ("A veces").
+  2. Enseguida, antes de que la app pase sola de pregunta, tocar "Siguiente" (la flecha o el botón para ir a la pregunta siguiente).
+  3. Esperar un segundo.
+- **Qué mirar:** el número de pregunta.
+- **Resultado esperado:** se ve "Pregunta 2", no la 3.
+- **Límites a mano:** depende mucho de la velocidad de la mano. El segundo toque tiene que caer dentro de los 320 milisegundos que la app espera antes de avanzar sola, y además hay que mover el puntero de un botón a otro. Si el toque llega tarde, la app ya avanzó a la 2 y "Siguiente" lleva a la 3 de forma correcta: eso no es un error, es un toque lento. La prueba automática resuelve esto pausando el reloj de la página, algo que a mano no se puede hacer. Un resultado a mano solo es concluyente si se está seguro de haber tocado dentro de ese lapso; si hay dudas, confiar en la automática.
+
+### Prueba 2d - Burnout: "Anterior" justo después de responder
+
+Andrés la aprobó el 2026-12-22, con su número y su resultado esperado.
+
+- **Preparación:** abrir `http://localhost:4173/burnout-test.html` y tocar "Comenzar test".
+- **Pasos:**
+  1. Responder la pregunta 1 y esperar a que la app pase sola a la 2.
+  2. En la pregunta 2, tocar el botón 5 ("Siempre").
+  3. Enseguida, antes de que la app pase sola de pregunta, tocar "Anterior".
+  4. Esperar un segundo.
+- **Qué mirar:** el número de pregunta.
+- **Resultado esperado:** se ve "Pregunta 1".
+- **Límites a mano:** los mismos que la 2c. Si el toque llega tarde, la app ya avanzó a la 3 y "Anterior" lleva a la 2 de forma correcta.
+
 ### Prueba 3 - Sueño: modo "Quiero despertar a las"
 
 - **Preparación:** abrir `http://localhost:4173/sleep-calculator.html`.
@@ -226,7 +251,19 @@ JSON.parse(localStorage.getItem('vitalis_water_entries'))
   3. Volver a la pestaña de Remanso. No tocar nada.
 - **Qué mirar:** el número grande del total.
 - **Resultado esperado:** sin tocar nada más, la pantalla muestra 0.
-- **Límites a mano:** los mismos que la prueba 7. A diferencia de la prueba automática, que simula la vuelta a la pestaña, acá el cambio de pestaña es real, así que esta versión manual cubre algo que la automática no. Si la pestaña queda a la vista toda la noche sin tocarla, la pantalla sigue mostrando el día anterior hasta la primera acción: eso es lo esperado hoy, no un error de esta prueba.
+- **Límites a mano:** los mismos que la prueba 7. A diferencia de la prueba automática, que simula la vuelta a la pestaña, acá el cambio de pestaña es real, así que esta versión manual cubre algo que la automática no. Pero a mano no se puede separar esta prueba de la 7d: la app también revisa la fecha una vez por minuto, y los navegadores suelen seguir ejecutando, más espaciadas, las tareas programadas de las pestañas en segundo plano. Si la pantalla muestra 0, puede haberlo logrado cualquiera de las dos revisiones; la prueba automática sí las separa.
+
+### Prueba 7d - Agua: pestaña a la vista, sin tocar nada, al pasar la medianoche
+
+- **Preparación:** igual que la prueba 7, con F12 abierto en Console.
+- **Pasos:**
+  1. Antes de la medianoche, tocar "+250 ml" y comprobar que la pantalla muestra 250.
+  2. Dejar la pestaña a la vista, sin tocar nada y sin cambiar de pestaña, hasta que pasen al menos 2 minutos después de las 00:00.
+  3. Mirar el número grande del total.
+  4. En la consola, pegar el código de la prueba 7 y buscar el registro del día anterior.
+- **Qué mirar:** el total en pantalla y el registro guardado del día anterior.
+- **Resultado esperado:** la pantalla muestra 0 y el registro del día anterior sigue con 250 ml.
+- **Límites a mano:** los mismos que la prueba 7 (medianoche real o reloj del sistema). La app revisa la fecha una vez por minuto, así que el cambio puede tardar hasta un minuto después de las 00:00: no concluir antes. Si se cambia el reloj del sistema con la página abierta, la próxima revisión por minuto usa la hora nueva.
 
 ### Prueba 8 - Hábitos: marcar hoy y conservar
 
@@ -252,10 +289,40 @@ localStorage.setItem('vitalis_habits', '{roto')
 
   2. Recargar la página.
   3. Escribir "Meditar 10 minutos" y tocar "+ Añadir".
+  4. Tocar el círculo de hoy del hábito nuevo.
 - **Qué hace el código:** guarda el texto `{roto` bajo la clave de los hábitos. Ese texto no es JSON válido (JSON es el formato en que la app guarda sus datos), así que simula un dato dañado.
-- **Qué mirar:** si la página carga y si el hábito aparece en la lista.
-- **Resultado esperado:** la página carga y permite agregar un hábito.
-- **Límites a mano:** la prueba automática deja el dato dañado antes de que cargue la página; a mano se deja con la página abierta y después se recarga, que para la app es lo mismo. Al terminar, limpiar el navegador.
+- **Qué mirar:** si la página carga, si el hábito aparece en la lista, si existe el círculo de hoy (la fila de días de la semana) y si se marca, y la racha.
+- **Resultado esperado:** el hábito aparece en "Mis hábitos"; el círculo de hoy queda marcado; la racha muestra 1.
+- **Límites a mano:** la prueba automática deja el dato dañado antes de que cargue la página; a mano se deja con la página abierta y después se recarga, que para la app es lo mismo. Si el hábito aparece pero no hay fila de días para marcar, eso es justamente el defecto que esta prueba busca, no un error al hacerla. Al terminar, limpiar el navegador.
+
+### Prueba 9b - Hábitos: dato guardado que se puede leer pero no es una lista
+
+- **Preparación:** abrir `http://localhost:4173/habit-tracker.html` con F12 abierto en Console. Navegador limpio para cada caso.
+- **Pasos (repetir para cada uno de los cuatro valores):**
+  1. Pegar en la consola **una** de estas líneas, la del caso que se va a probar:
+
+```js
+localStorage.setItem('vitalis_habits', '{}')
+localStorage.setItem('vitalis_habits', 'null')
+localStorage.setItem('vitalis_habits', '"texto"')
+localStorage.setItem('vitalis_habits', '42')
+```
+
+  2. Recargar la página.
+  3. Escribir "Meditar 10 minutos" y tocar "+ Añadir".
+  4. Tocar el círculo de hoy del hábito nuevo.
+  5. Limpiar el navegador antes de probar el valor siguiente.
+- **Qué hace el código, parte por parte:**
+  - `localStorage.setItem(clave, valor)` guarda un texto en el almacenamiento local bajo esa clave. La clave es `'vitalis_habits'`, la de los hábitos.
+  - Las comillas simples de afuera (`'...'`) marcan dónde empieza y termina el texto que se guarda. Lo de adentro es lo que queda guardado.
+  - `'{}'` guarda un objeto vacío: algo que la app puede leer, pero no es una lista.
+  - `'null'` guarda la palabra que en JSON significa "nada".
+  - `'"texto"'` guarda un texto. Las comillas dobles de adentro son parte de lo guardado: en JSON, un texto va entre comillas dobles. Sin ellas, `texto` solo no sería JSON válido y se estaría probando el caso de la prueba 9, no este.
+  - `'42'` guarda un número.
+  - Los cuatro son JSON válido: la app los lee sin error. Eso es lo que distingue esta prueba de la 9, donde el dato no se podía leer.
+- **Qué mirar:** si se puede escribir en el campo, si el hábito aparece en la lista, si se puede marcar hoy y la racha.
+- **Resultado esperado:** en los cuatro casos, el hábito aparece en "Mis hábitos", el círculo de hoy queda marcado y la racha muestra 1.
+- **Límites a mano:** hay que pegar **una sola** línea por vez y limpiar entre caso y caso: si se pegan las cuatro seguidas, solo queda guardada la última. Las comillas hay que copiarlas tal cual; con `"texto"` es fácil perder las dobles. Si con `"texto"` el campo para escribir aparece desactivado, o con los otros valores el hábito no aparece, eso es justamente el defecto que esta prueba busca, no un error al hacerla.
 
 ### Prueba 10 - Sin conexión después de la primera visita
 
@@ -335,6 +402,83 @@ Storage.prototype.setItem = function () { throw new DOMException('Almacenamiento
   - Si se recarga después de pegar la línea, hay que volver a pegarla.
 
 ---
+
+### Pruebas 14b y 14c - Diario: borrar con el almacenamiento bloqueado
+
+- **Preparación:** abrir `http://localhost:4173/gut-diary.html` con F12 abierto en Console. Navegador limpio.
+- **Pasos para 14b (un registro):**
+  1. Elegir "Queso" y tocar "Guardar entrada del día". Esperar el mensaje de éxito.
+  2. Ir a "Historial" y comprobar que está la tarjeta de "Queso".
+  3. Pegar en la consola, tal cual, este bloque:
+
+```js
+Storage.prototype.setItem = function () { throw new DOMException('Almacenamiento bloqueado (simulado)', 'SecurityError'); };
+Storage.prototype.removeItem = function () { throw new DOMException('Almacenamiento bloqueado (simulado)', 'SecurityError'); };
+```
+
+  4. Tocar el botón de eliminar de la tarjeta de "Queso".
+  5. Mirar el aviso y el historial.
+  6. Recargar la página (F5), ir a "Historial" y mirar de nuevo.
+- **Pasos para 14c (borrar todo):** con el navegador limpio, guardar dos registros ("Queso" y después "Pan"), ir a "Historial", pegar el mismo bloque, tocar "Borrar todo", aceptar la confirmación, mirar, recargar y volver a mirar.
+- **Qué hace el código, parte por parte:**
+  - `Storage.prototype.setItem` es la función que usa la página para **guardar** en el almacenamiento local; `Storage.prototype.removeItem`, la que usa para **quitar** una clave.
+  - `= function () { ... }` reemplaza cada una, solo en esta pestaña, por una función nueva.
+  - `throw new DOMException(..., 'SecurityError')` hace que esa función nueva siempre falle, con el tipo de error que da el navegador cuando el almacenamiento está bloqueado. El texto 'Almacenamiento bloqueado (simulado)' es solo una descripción.
+  - Se bloquean las dos porque borrar un registro vuelve a guardar la lista sin él (usa guardar) y "Borrar todo" quita la clave entera (usa quitar).
+  - El reemplazo vive en la memoria de la pestaña: **al recargar, todo vuelve a la normalidad** y la página muestra lo que de verdad quedó guardado.
+- **Resultado esperado:**
+  - **14b:** el registro sigue visible; aparece el aviso "No se pudo borrar: el almacenamiento de tu navegador está bloqueado. El registro sigue guardado."; después de recargar, el registro sigue.
+  - **14c:** los dos registros siguen visibles; aparece el aviso "No se pudo borrar: el almacenamiento de tu navegador está bloqueado. Tus registros siguen guardados."; después de recargar siguen los dos.
+- **Límites a mano:** el bloque se pega **después** de guardar los registros: si se pega antes, no se puede guardar nada y la prueba no tiene qué borrar. Hay que darlo tal cual; un error de tipeo hace que no tenga efecto. Si se recarga antes de tocar el borrado, hay que volver a pegarlo.
+
+### Prueba 14d - Diario: un borrado que funciona oculta el aviso
+
+- **Preparación:** abrir `http://localhost:4173/gut-diary.html` con F12 abierto en Console. Navegador limpio.
+- **Pasos:**
+  1. Elegir "Queso" y tocar "Guardar entrada del día". Esperar el mensaje de éxito.
+  2. Ir a "Historial" y comprobar que está la tarjeta de "Queso".
+  3. Pegar en la consola esta línea, que guarda las funciones originales del almacenamiento:
+
+```js
+window.setItemOriginal = Storage.prototype.setItem; window.removeItemOriginal = Storage.prototype.removeItem;
+```
+
+  4. Pegar el bloque que bloquea el almacenamiento (el mismo de las pruebas 14b y 14c).
+  5. Tocar el botón de eliminar de la tarjeta de "Queso". Comprobar que aparece el aviso "No se pudo borrar..." y que la tarjeta sigue.
+  6. Pegar esta línea, que devuelve las funciones originales:
+
+```js
+Storage.prototype.setItem = window.setItemOriginal; Storage.prototype.removeItem = window.removeItemOriginal;
+```
+
+  7. Tocar otra vez el botón de eliminar de la misma tarjeta.
+  8. Mirar el historial y el aviso.
+  9. Recargar la página (F5), ir a "Historial" y mirar de nuevo.
+- **Qué hace el código, parte por parte:**
+  - `window` es el objeto que reúne todo lo de la pestaña. `window.setItemOriginal = Storage.prototype.setItem` guarda una copia de la función de guardar con un nombre propio; lo mismo con la de quitar. Hay que hacerlo **antes** de bloquear: después, las funciones ya serían las que fallan.
+  - `Storage.prototype.setItem = window.setItemOriginal` pone de vuelta la función original; lo mismo con la de quitar. Desde ahí, el almacenamiento vuelve a funcionar sin recargar.
+- **Qué mirar:** después del segundo intento, si la tarjeta desapareció y si el aviso se fue; después de recargar, si la tarjeta volvió.
+- **Resultado esperado:** el registro desaparece del historial; el aviso ya no está visible; al recargar, el registro no vuelve.
+- **Límites a mano:** no hay que recargar entre el paso 5 y el 7. Recargar devolvería el almacenamiento, pero también borraría el aviso, y ya no se sabría si lo ocultó la app. El orden de las líneas importa: si se pega el bloqueo antes de guardar las originales, ya no hay cómo devolverlas sin recargar, y hay que empezar de nuevo.
+
+### Prueba 15 - Ninguna herramienta muestra errores en la consola
+
+- **Preparación:** navegador limpio, F12 abierto en Console. Conviene que en el filtro de niveles de la consola estén visibles los errores (suele estar activado por defecto) y, si se quiere, marcar "Preserve log" en la consola para que no se borre al cambiar de página.
+- **Pasos:** abrir cada página y usarla como una persona, mirando la consola después de cada una:
+  1. Inicio (`/index.html`): solo abrirla.
+  2. Burnout (`/burnout-test.html`): con el navegador limpio (es importante que sea la primera vez), comenzar y responder las 12 preguntas con el botón 2 ("A veces") hasta ver el resultado, 24 de 60.
+  3. Sueño (`/sleep-calculator.html`): pestaña "Quiero despertar a las", 07:00, calcular.
+  4. Respiración (`/breathing-tool.html`): iniciar el ejercicio, dejarlo correr unos segundos y pausarlo.
+  5. Diario (`/gut-diary.html`): elegir "Queso", guardar, ir a "Historial".
+  6. Afirmaciones: abrir `/affirmations.html`, `/en/affirmations.html` y `/pt/affirmations.html`.
+  7. Hábitos (`/habit-tracker.html`): agregar "Meditar 10 minutos" y marcar el círculo de hoy.
+  8. Agua: en `/water-tracker.html`, `/en/water-tracker.html` y `/pt/water-tracker.html`, tocar "+250 ml".
+- **Qué mirar:** mensajes en rojo en la consola. La prueba automática cuenta dos tipos: los mensajes de error que la página escribe en la consola y los errores de programa sin atrapar (que en la consola suelen aparecer en rojo con la palabra "Uncaught").
+- **Resultado esperado:** ningún error en ninguna página.
+- **Límites a mano:**
+  - Las extensiones del navegador pueden escribir sus propios errores en la consola. Por eso conviene la ventana de incógnito, donde normalmente están desactivadas.
+  - Un error de un recurso que no se pudo descargar puede venir de la conexión o de un servicio externo, no de la app: comprobar la conexión y repetir antes de concluir.
+  - La prueba automática empieza a anotar antes de que la página cargue. A mano, la consola tiene que estar abierta antes de abrir cada página para ver los errores de la carga.
 
 ## 5. Si el resultado a mano no coincide con el esperado
 

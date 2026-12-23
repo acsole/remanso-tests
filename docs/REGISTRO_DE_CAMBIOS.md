@@ -4,6 +4,25 @@ Todo cambio a la app o a una prueba queda anotado acá, con su motivo. Ninguna p
 
 ## Cambios a la app real (`remanso-app`)
 
+### 2026-12-22, cuarta tanda (bloque D)
+
+- `habit-tracker.html`: si el dato guardado se puede leer pero no es una lista (por ejemplo `{}`, `null`, un texto o un número), la app arranca con la lista vacía (`Array.isArray`, una línea en `init`). Antes, según el valor, el hábito no aparecía o, con un texto de 5 letras, la app lo tomaba como 5 hábitos, el máximo, y desactivaba el campo para escribir. Prueba 9b: los cuatro casos fallaron sin arreglo y pasan con él.
+- `sleep-calculator.html`: **por decisión de Andrés**, se quitó la referencia a la National Sleep Foundation (una verificación de fuentes mostró que la atribución no se sostenía) y se agregó un aviso destacado: "esta herramienta en ningún momento, de ninguna manera y bajo ningún concepto sustituye la revisión ni la atención médica". No cambia ningún comportamiento; las pruebas de sueño y de consola siguen en verde.
+- `sw.js`: caché de `remanso-v9` a `remanso-v10`.
+
+### 2026-12-22, tercera tanda (bloque C)
+
+- `habit-tracker.html`: la lectura del dato guardado va dentro de `try`/`catch` y arranca con lista vacía si está dañado, como las demás herramientas. Antes, con un dato dañado, `JSON.parse` cortaba el inicio de la app antes de armar la fila de días de la semana: se podía agregar un hábito pero no marcarlo (prueba 9 ampliada, cambio C-09).
+
+### 2026-12-22, segunda tanda (bloque A), con las recomendaciones aprobadas por Andrés
+
+- `burnout-test.html`: el avance automático guarda su temporizador, y "Anterior" y "Siguiente" lo cancelan (pruebas 2c y 2d). La comparación con el test anterior lee el puntaje solo si existe, lo que elimina el error de consola de la primera vez (prueba 15: antes del arreglo falló solo en la página del burnout, con el error "Cannot read properties of null (reading 'score')" dos veces; las demás páginas no tuvieron errores ni antes del arreglo).
+- `gut-diary.html`: borrar un registro y "Borrar todo" intentan primero la operación en el almacenamiento; solo si funciona se actualiza la pantalla. Si falla, aviso con `role="alert"`: "No se pudo borrar: el almacenamiento de tu navegador está bloqueado. El registro sigue guardado." / "... Tus registros siguen guardados." (pruebas 14b y 14c).
+- `assets/water-tracker/water-tracker.js`: revisión de la fecha una vez por minuto con `_syncDay`, sin guardar nada (prueba 7d).
+- `sw.js`: caché de `remanso-v7` a `remanso-v8`.
+
+Cada prueba nueva falló contra la app sin arreglar, por la razón que busca, antes de aplicar el arreglo. Respaldo de la app previo a esta tanda guardado fuera del repositorio.
+
 ### 2026-12-22, por decisión de Andrés
 
 - `index.html`: se quitó por completo la sección "Meditaciones guiadas" con el reproductor de Insight Timer. Motivo: decisión de producto de Andrés; además contactaba servicios externos no declarados en la política de privacidad (prueba 12).
@@ -177,6 +196,20 @@ Diff (formato unificado: `-` línea que sale, `+` línea que entra):
 - **Qué pasó:** la revisión de la documentación detectó que 7b y 7c leían el total de agua por la clase de diseño `.gauge-amount`, contra la regla de la suite de buscar por rol o texto visible.
 - **Cambio:** se lee por el indicador con rol de imagen y nombre accesible "Consumiste X de Y ml", que es lo que anuncia un lector de pantalla. Refuerza la prueba; no cambia ningún resultado esperado.
 - **Comprobación:** con la app arreglada, 7b y 7c pasan (3 de 3 seguidas). Contra una copia con solo el arreglo de fecha, las dos fallan; la 7c falla justamente en el localizador nuevo ("Consumiste 0 de" no aparece porque el indicador muestra 250).
+
+### C-08 - Prueba 2b: una lectura que podía esperar para siempre (2026-12-22)
+
+- **Qué pasó:** en la corrida repetida del bloque A, la 2b falló de vez en cuando (1 de 5 y 1 de 10 en corridas sueltas) por tiempo agotado. La captura del fallo mostraba el resultado correcto: 60 de 60 y "Riesgo severo".
+- **Diagnóstico:** falla de la prueba, no de la app. En la última pregunta, la prueba comprobaba que el resultado todavía no era visible y en ese instante pedía el texto de la barra de progreso; si justo entonces la pantalla pasaba al resultado, la barra se ocultaba, `getByRole` ya no la encontraba y la lectura esperaba sin límite.
+- **Cambio:** esa lectura espera como máximo 1 segundo; si falla, el bloque `toPass` reintenta y en el reintento el resultado ya es visible. Las comprobaciones finales (60 de 60, "Riesgo severo") no cambiaron.
+- **Comprobación:** con la app arreglada, 15 de 15 seguidas en verde. Contra el respaldo sin el arreglo del doble toque, la prueba sigue fallando porque no aparece "Puntuación: 60 de 60".
+
+### C-09 - Prueba 9 ampliada: el hábito agregado se puede marcar hoy (2026-12-22)
+
+- **Qué pasó:** la prueba 9 pasaba desde el principio, pero solo verificaba que la página cargara y dejara agregar un hábito. La lectura del código sugería que, con el dato dañado, la fila de días no se armaba.
+- **Cambio, aprobado por Andrés:** se sumó que el hábito agregado se pueda marcar hoy (casilla marcada, racha 1). Las comprobaciones anteriores se conservan.
+- **Resultado:** contra la app sin arreglar falló, porque no existía la casilla de hoy; se confirmó en la página que `JSON.parse` cortaba el inicio y la semana quedaba vacía. Con el arreglo, la misma prueba pasa.
+- **Lección:** una prueba verde puede estar mirando demasiado poco.
 
 ## Revisión del arreglo de medianoche (2026-12-22)
 

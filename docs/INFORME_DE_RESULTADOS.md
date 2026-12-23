@@ -2,7 +2,40 @@
 
 Corridas del 2026-12-21 y 2026-12-22, en Chromium (Playwright 1.66.1), con conexión a internet, contra la copia local de la app servida en `http://localhost:4173` y, el 2026-12-22, también contra el sitio publicado (ver "Corrida contra producción").
 
-## Estado actual (2026-12-22): arreglos aplicados a la app real, suite completa en verde
+## Estado actual (2026-12-22, cuarta tanda): 49 pruebas, 147 de 147 en verde
+
+- **Prueba 9b (cuatro casos: `{}`, `null`, `"texto"`, `42`):** los cuatro fallaron contra la app sin arreglar, cada uno porque el dato no es una lista; con `"texto"`, la app tomaba las 5 letras como 5 hábitos y desactivaba el campo. Con el arreglo, los cuatro pasan.
+- **Calculadora de sueño:** se quitó la referencia a la National Sleep Foundation y se sumó el aviso médico decidido por Andrés. Quedan en la página otras afirmaciones que la verificación de fuentes no confirmó (por ejemplo la etiqueta "Sueño suficiente" para 6 horas, contradicha por la recomendación de 7 a 9 horas): decisión pendiente de Andrés.
+- **Fuera de alcance, sin probar:** una lista con elementos que no son hábitos, por ejemplo `[1, 2]`.
+- **Suite completa, 3 corridas seguidas:** 147 de 147 en verde (49 pruebas por 3), sin pruebas inestables, con la caché `remanso-v10`. Salida en `resultados/local-2026-12-22-bloqueD/terminal.txt`.
+
+## Estado (2026-12-22, tercera tanda): 45 pruebas, 135 de 135 en verde
+
+- **Prueba 9 ampliada (C-09):** con el dato dañado, la página cargaba y dejaba agregar un hábito, pero no marcarlo: la fila de días no se armaba. **La sospecha del reconocimiento era cierta**; la versión original de la prueba no la veía porque miraba demasiado poco. Falló contra la app sin arreglar y pasa con el arreglo.
+- **Prueba 14d:** pasa contra la app actual; se comprobó que no es un falso negativo quitando en una copia temporal la línea que limpia el aviso (falló, como debía).
+- Pruebas 8, 9, 5, 14, 14b, 14c y 14d: 21 de 21 en tres corridas.
+- **Suite completa, 3 corridas seguidas:** 135 de 135 en verde (45 pruebas por 3), sin pruebas inestables, con la caché `remanso-v9`. Salida en `resultados/local-2026-12-22-bloqueC/terminal.txt`.
+
+## Estado (2026-12-22, segunda tanda): 44 pruebas, 132 de 132 en verde
+
+Con las recomendaciones aprobadas por Andrés se sumaron seis pruebas y sus arreglos, en paralelo, un agente por grupo de archivos (ver `REGISTRO_DE_CAMBIOS.md`):
+
+| Prueba | Contra la app sin arreglar | Con el arreglo |
+|---|---|---|
+| 2c - Burnout: "Siguiente" durante el avance automático | Rojo: "Pregunta 3 de 12" en lugar de la 2 | Verde |
+| 2d - Burnout: "Anterior" durante el avance automático (aprobada por Andrés el 2026-12-22) | Rojo: "Pregunta 2 de 12" en lugar de la 1 | Verde |
+| 7d - Agua: pestaña a la vista, sin tocar nada, al pasar la medianoche | Rojo: "Consumiste 250 de 2000 ml" a las 00:01 | Verde |
+| 14b - Diario: borrar un registro con el almacenamiento bloqueado | Rojo: sin aviso y el registro desaparecía de la pantalla | Verde |
+| 14c - Diario: borrar todo con el almacenamiento bloqueado | Rojo: sin aviso y los registros desaparecían | Verde |
+| 15 - Ninguna herramienta con errores en la consola (13 páginas) | Rojo solo en el burnout: "Cannot read properties of null (reading 'score')" | Verde |
+
+- **Suite completa, 3 corridas seguidas:** 132 de 132 en verde (44 pruebas por 3), sin pruebas inestables. Salida guardada en `resultados/local-2026-12-22-bloqueA/terminal.txt`.
+- **Prueba inestable encontrada y corregida:** la 2b fallaba de vez en cuando por una carrera de tiempos en la propia prueba (cambio C-08). Después del cambio, 15 de 15 seguidas en verde, y sigue fallando contra la app sin el arreglo del doble toque.
+- **Revisión del director:** respecto del respaldo previo a esta tanda, la app cambió solo en `burnout-test.html`, `gut-diary.html` y `assets/water-tracker/water-tracker.js`, más la caché `remanso-v8`.
+- **No verificado:** que el aviso de borrado se oculte cuando la operación siguiente funciona (está en el código, sin prueba); el comportamiento con una pestaña realmente en segundo plano, donde los navegadores frenan los temporizadores (la 7c lo simula, la 7d no lo cubre).
+- **Observación sin arreglo:** si falla un borrado y después falla un guardado, pueden quedar los dos avisos a la vista.
+
+## Estado (2026-12-22, primera tanda): arreglos aplicados a la app real, suite completa en verde
 
 Andrés decidió el 2026-12-22 que la copia local es la versión válida, lo que abrió la puerta de versión. Los arreglos se aplicaron a la app real en paralelo, con un agente por grupo de archivos (ver `METODO_DE_TRABAJO.md` y `REGISTRO_DE_CAMBIOS.md`).
 
@@ -163,6 +196,27 @@ El arreglo del subagente reinicia el total del día solo al **sumar agua**. Pero
 
 La prueba 7 no lo detecta porque solo prueba sumar agua. Por eso se propone el arreglo revisado (copia B) en lugar del original, y queda como sugerencia una prueba 7b (cambiar la meta después de medianoche), a decisión de Andrés.
 
+### Deshacer después de medianoche, medido (2026-12-22)
+
+Lo anterior afirmaba que deshacer "seguía usando el total de ayer" sin haberlo medido. Se midió después, con la misma simulación de la lógica del agua (23:58, una o dos tomas de 250 ml; 00:03, deshacer):
+
+| Copia | Una toma y deshacer | Dos tomas y deshacer |
+|---|---|---|
+| A (solo fecha) | 22 = 0 (inofensivo) | 22 = **250 (incorrecto)** |
+| B (arreglo revisado) | sin registro del 22 (correcto) | sin registro del 22 (correcto) |
+| C (arreglo del subagente) | 22 = 0 (inofensivo) | 22 = **250 (incorrecto)** |
+
+En los dos casos, el día 21 conserva lo que se tomó (250 o 500 ml). El defecto existía, pero solo cuando hubo más de una toma antes de medianoche. No hay prueba automática para este caso.
+
 ### Limitación que queda
 
 Con cualquiera de los arreglos, si la app queda abierta sin tocarla después de medianoche, la pantalla sigue mostrando el total de ayer hasta la primera acción. No se guarda nada incorrecto, pero la pantalla está desactualizada. No se arregla sin decisión de Andrés.
+
+## Verificación de la fuente que cita la calculadora de sueño (2026-12-22)
+
+Las pruebas no validan afirmaciones de salud. Por eso, aparte de la suite, se revisaron contra fuentes de referencia las afirmaciones del texto de la calculadora de sueño (investigación hecha por un agente; las citas conviene confirmarlas en el navegador antes de usarlas en público, porque algunas páginas bloquearon la lectura automática).
+
+- **La atribución a la National Sleep Foundation no se sostiene.** La NSF recomienda de 7 a 9 horas de sueño para adultos; no señala 7 horas y media ni "el ciclo 5" como punto ideal.
+- **"Sueño suficiente" para 6 horas (4 ciclos) contradice esa recomendación.**
+- De 10 afirmaciones del texto: 1 confirmada tal como está escrita, 3 confirmadas con matices (por ejemplo, los ciclos duran "aproximadamente" 90 minutos y varían entre personas), 2 contradichas en su forma absoluta y 4 no confirmadas (entre ellas, los 15 minutos como "promedio estadístico").
+- **Decisión pendiente de Andrés:** qué texto queda en la calculadora. La app no se modificó en este punto.
