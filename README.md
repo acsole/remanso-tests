@@ -1,5 +1,7 @@
 # Pruebas automatizadas de Remanso
 
+**La historia del proyecto, contada paso a paso:** https://acsole.github.io/remanso-historia/ (página bilingüe, con su fuente en el repositorio [remanso-historia](https://github.com/acsole/remanso-historia)).
+
 Suite de pruebas para Remanso (publicada en `[BASE_URL]`), una app web de bienestar. Vive en un repositorio aparte de la app y la prueba **desde afuera**: abre un navegador, entra a la dirección web de la app y la usa como lo haría una persona. No importa ni modifica el código de la app.
 
 **Sobre el marcador `[BASE_URL]`:** donde iría la dirección del sitio publicado de Remanso, este repositorio escribe `[BASE_URL]`. Es un marcador: la dirección real no se publica a propósito. Para usarla en tu computadora sin guardarla en el repositorio, definila solo en la terminal, por ejemplo `$env:BASE_URL = "<dirección>"`; dura lo que dura esa ventana.
